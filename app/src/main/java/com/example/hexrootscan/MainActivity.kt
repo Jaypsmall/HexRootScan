@@ -271,7 +271,7 @@ fun HexRootReconApp(viewModel: ScannerViewModel = viewModel()) {
                             .padding(bottom = 20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("HexRootScan v1.0.2", color = currentText.copy(alpha = 0.8f), fontSize = 11.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
+                        Text("HexRootScan v1.0.3", color = currentText.copy(alpha = 0.8f), fontSize = 11.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
                         Text("Created by JAYLIZ with ❤️", color = currentText.copy(alpha = 0.4f), fontSize = 9.sp, fontWeight = FontWeight.Thin, fontFamily = FontFamily.Monospace)
                     }
                 }
