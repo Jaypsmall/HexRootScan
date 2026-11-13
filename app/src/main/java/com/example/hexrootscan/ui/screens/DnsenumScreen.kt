@@ -22,6 +22,7 @@ import com.example.hexrootscan.logic.ScannerViewModel
 import com.example.hexrootscan.logic.Screen
 import com.example.hexrootscan.ui.components.HexInput
 import com.example.hexrootscan.ui.components.StatusLed
+import com.example.hexrootscan.ui.components.rememberTermuxCommandRunner
 import com.example.hexrootscan.ui.theme.HexAccent
 import com.example.hexrootscan.ui.theme.HexPanel
 import com.example.hexrootscan.ui.theme.HexText
@@ -32,19 +33,24 @@ fun DnsenumScreen(viewModel: ScannerViewModel) {
     val currentAccent = HexAccent
     val currentPanel = if (isDarkMode) HexPanel else Color.White
     val currentText = if (isDarkMode) HexText else Color(0xFF333333)
+    val runTermuxCommand = rememberTermuxCommandRunner(viewModel)
+    val domain = viewModel.target.trim()
+    val quotedDomain = viewModel.shellQuote(domain)
 
     val options = listOf(
-        "0 : DNS Records (A,AAA,MX,NS,CNAME,SOA)" to "",
-        "1 : Autonomous System (AS)" to "--as",
-        "2 : Subdomains Enumeration" to "--enum",
-        "3 : DNS Zone Transfer Lookup" to "--zonetransfer",
-        "4 : Shared DNS Servers" to "--shared",
-        "5 : Reverse DNS Lookup" to "--reverse",
-        "6 : Sender Policy Framework (SPF)" to "--spf",
-        "7 : Domain Keys Identified Mail (DKIM)" to "--dkim",
-        "8 : DNS Certification Authority Authorization (CAA)" to "--caa",
-        "9 : Domain Name System Security Extensions (DNSSEC)" to "--dnssec",
-        "10 : Domain Message Authentication Reporting and Conformance (DMARC)" to "--dmarc"
+        "A record" to "dig +time=3 +tries=1 +noall +answer $quotedDomain A",
+        "AAAA record" to "dig +time=3 +tries=1 +noall +answer $quotedDomain AAAA",
+        "MX records" to "dig +time=3 +tries=1 +noall +answer $quotedDomain MX",
+        "Name servers" to "dig +time=3 +tries=1 +noall +answer $quotedDomain NS",
+        "TXT and SPF records" to "dig +short TXT $quotedDomain",
+        "DNSenum subdomain enumeration and zone transfer checks" to "perl /data/data/com.termux/files/home/dnsenum/dnsenum.pl --enum --noreverse $quotedDomain",
+        "DKIM common selectors" to listOf("default", "selector1", "selector2", "google").joinToString(" ; ") { selector ->
+            "dig +short TXT ${viewModel.shellQuote("$selector._domainkey.$domain")}"
+        },
+        "DMARC record" to "dig +short TXT ${viewModel.shellQuote("_dmarc.$domain")}",
+        "CAA records" to "dig +short CAA $quotedDomain",
+        "DNSSEC DS records" to "dig +dnssec +noall +answer $quotedDomain DS",
+        "Reverse DNS lookup (IP)" to "dig +time=3 +tries=1 -x $quotedDomain"
     )
 
     Column(modifier = Modifier.fillMaxSize().padding(8.dp)) {
@@ -53,22 +59,17 @@ fun DnsenumScreen(viewModel: ScannerViewModel) {
             Spacer(Modifier.weight(1f))
             StatusLed(viewModel.status)
         }
-        
         Spacer(Modifier.height(8.dp))
         HexInput(viewModel.target, { viewModel.target = it }, "DOMAIN TARGET", Icons.Default.Language, currentAccent)
         Spacer(Modifier.height(12.dp))
-        
         LazyColumn(modifier = Modifier.weight(1f)) {
-            items(options) { (label, flag) ->
+            items(options) { (label, command) ->
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable {
-                        val t = viewModel.target.trim()
-                        if (t.isNotEmpty()) {
-                            viewModel.runRootCommand("perl /data/data/com.termux/files/home/dnsenum/dnsenum.pl $flag $t")
+                        if (domain.isNotEmpty()) {
+                            runTermuxCommand(command)
                             viewModel.currentScreen = Screen.SCANNER
-                        } else {
-                            viewModel.runRootCommand("echo '![ERR] NO TARGET SPECIFIED'")
-                        }
+                        } else viewModel.reportTermuxSetupRequired("NO TARGET SPECIFIED")
                     },
                     colors = CardDefaults.cardColors(containerColor = currentPanel),
                     border = BorderStroke(1.dp, currentAccent.copy(0.2f)),

@@ -5,10 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -71,6 +73,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -158,7 +161,6 @@ fun HexRootReconApp(viewModel: ScannerViewModel = viewModel()) {
             fontFamily = FontFamily.Monospace
         )
 
-        withStyle(style = scanStyle) { append("😈 ") }
         withStyle(style = hexRootStyle) { append("HEXROOT") }
         withStyle(style = scanStyle) { append("SCAN") }
     }
@@ -202,10 +204,10 @@ fun HexRootReconApp(viewModel: ScannerViewModel = viewModel()) {
                         contentAlignment = Alignment.BottomStart
                     ) {
                         Column {
-                            Text(
-                                text = "😈",
-                                fontSize = 40.sp,
-                                modifier = Modifier.padding(bottom = 8.dp)
+                            Image(
+                                painter = painterResource(R.drawable.icono_scan),
+                                contentDescription = "HexRootScan logo",
+                                modifier = Modifier.padding(bottom = 8.dp).width(44.dp).height(44.dp)
                             )
                             val drawerTitle = buildAnnotatedString {
                                 val hexRootStyle = SpanStyle(
@@ -271,7 +273,7 @@ fun HexRootReconApp(viewModel: ScannerViewModel = viewModel()) {
                             .padding(bottom = 20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("HexRootScan v1.0.3", color = currentText.copy(alpha = 0.8f), fontSize = 11.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
+                        Text("HexRootScan v1.0.4", color = currentText.copy(alpha = 0.8f), fontSize = 11.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
                         Text("Created by JAYLIZ with ❤️", color = currentText.copy(alpha = 0.4f), fontSize = 9.sp, fontWeight = FontWeight.Thin, fontFamily = FontFamily.Monospace)
                     }
                 }
@@ -290,7 +292,18 @@ fun HexRootReconApp(viewModel: ScannerViewModel = viewModel()) {
                             }
                         },
                         title = {
-                            Text(text = hexTitle, modifier = Modifier.offset(x = (-12).dp), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black, letterSpacing = 2.sp))
+                            Row(
+                                modifier = Modifier.offset(x = (-12).dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Image(
+                                    painter = painterResource(R.drawable.icono_scan),
+                                    contentDescription = "HexRootScan logo",
+                                    modifier = Modifier.width(30.dp).height(30.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(text = hexTitle, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black, letterSpacing = 2.sp))
+                            }
                         },
                         actions = {
                             if (viewModel.currentScreen == Screen.SCANNER) {

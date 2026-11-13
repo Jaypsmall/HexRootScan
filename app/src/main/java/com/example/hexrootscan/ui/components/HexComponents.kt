@@ -1,5 +1,8 @@
 package com.example.hexrootscan.ui.components
 
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -14,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
@@ -22,6 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.hexrootscan.logic.ExecutionStatus
+import com.example.hexrootscan.logic.ScannerViewModel
+import com.example.hexrootscan.logic.TermuxRunCommandContract
 import com.example.hexrootscan.ui.theme.HexAccent
 import com.example.hexrootscan.ui.theme.HexPanel
 
@@ -84,10 +91,10 @@ fun DrawerItem(label: String, icon: ImageVector, selected: Boolean, accent: Colo
 
 @Composable
 fun HexInput(
-    value: String, 
-    onValueChange: (String) -> Unit, 
-    label: String, 
-    icon: ImageVector, 
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    icon: ImageVector,
     accent: Color,
     trailingIcon: @Composable (() -> Unit)? = null
 ) {
@@ -126,19 +133,45 @@ fun HexButton(text: String, icon: ImageVector, isError: Boolean = false, accent:
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                icon, 
-                contentDescription = null, 
-                modifier = Modifier.size(16.dp), 
+                icon,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
                 tint = if (isError) errorColor else if (isDark) Color.White else accent
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                text, 
-                color = if (isError) errorColor else if (isDark) Color.White else Color.Black, 
-                fontSize = 11.sp, 
-                fontWeight = FontWeight.Bold, 
+                text,
+                color = if (isError) errorColor else if (isDark) Color.White else Color.Black,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace
             )
+        }
+    }
+}
+@Composable
+fun rememberTermuxCommandRunner(viewModel: ScannerViewModel): (String) -> Unit {
+    val context = LocalContext.current
+    var pendingCommand by remember { mutableStateOf<String?>(null) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val command = pendingCommand
+        pendingCommand = null
+        if (granted && command != null) viewModel.runTermuxCommand(command)
+        else if (!granted) viewModel.reportTermuxSetupRequired("Android denied Termux command permission.")
+    }
+    return { command ->
+        val installed = try {
+            context.packageManager.getPackageInfo(TermuxRunCommandContract.PACKAGE, 0)
+            true
+        } catch (_: Exception) { false }
+        when {
+            !installed -> viewModel.reportTermuxSetupRequired("Termux is not installed. Install and open Termux before running tools.")
+            ContextCompat.checkSelfPermission(context, TermuxRunCommandContract.PERMISSION) == PackageManager.PERMISSION_GRANTED ->
+                viewModel.runTermuxCommand(command)
+            else -> {
+                pendingCommand = command
+                permissionLauncher.launch(TermuxRunCommandContract.PERMISSION)
+            }
         }
     }
 }

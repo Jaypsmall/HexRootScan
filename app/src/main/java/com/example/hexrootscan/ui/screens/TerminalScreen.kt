@@ -23,11 +23,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.hexrootscan.logic.ScannerViewModel
 import com.example.hexrootscan.ui.components.StatusLed
+import com.example.hexrootscan.ui.components.rememberTermuxCommandRunner
 import com.example.hexrootscan.ui.theme.*
 
 @Composable
 fun TerminalScreen(viewModel: ScannerViewModel) {
     val isDarkMode = viewModel.isDarkMode
+    val runTermuxCommand = rememberTermuxCommandRunner(viewModel)
     val currentAccent = HexAccent
     val currentAccentLow = if (isDarkMode) HexAccentLow else Color(0xFFD0E0FF)
     val terminalBg = if (isDarkMode) Color.Black else Color(0xFFE9EDF0)
@@ -43,7 +45,7 @@ fun TerminalScreen(viewModel: ScannerViewModel) {
 
     Column(modifier = Modifier.fillMaxSize().padding(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-            Text("SYSTEM ROOT CONSOLE", color = currentAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("TERMUX COMMAND CONSOLE", color = currentAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             StatusLed(viewModel.status)
         }
@@ -84,9 +86,9 @@ fun TerminalScreen(viewModel: ScannerViewModel) {
                     focusedTextColor = if (isDarkMode) Color.White else Color.Black
                 ),
                 textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp),
-                placeholder = { Text("Enter command...", color = Color.Gray, fontSize = 12.sp) },
+                placeholder = { Text("Enter Termux command...", color = Color.Gray, fontSize = 12.sp) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { viewModel.runTerminalCommand() }),
+                keyboardActions = KeyboardActions(onDone = { viewModel.runTerminalCommand(runTermuxCommand) }),
                 singleLine = true
             )
         }

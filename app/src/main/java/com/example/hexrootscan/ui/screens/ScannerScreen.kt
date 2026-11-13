@@ -29,12 +29,14 @@ import com.example.hexrootscan.logic.Screen
 import com.example.hexrootscan.ui.components.HexButton
 import com.example.hexrootscan.ui.components.HexInput
 import com.example.hexrootscan.ui.components.StatusLed
+import com.example.hexrootscan.ui.components.rememberTermuxCommandRunner
 import com.example.hexrootscan.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScannerScreen(viewModel: ScannerViewModel) {
     val isDarkMode = viewModel.isDarkMode
+    val runTermuxCommand = rememberTermuxCommandRunner(viewModel)
     val currentPanel = if (isDarkMode) HexPanel else Color.White
     val currentAccent = HexAccent
     val currentAccentLow = if (isDarkMode) HexAccentLow else Color(0xFFD0E0FF)
@@ -75,7 +77,7 @@ fun ScannerScreen(viewModel: ScannerViewModel) {
                         onDismissRequest = { showOptionsSuggestions = false },
                         modifier = Modifier.background(currentPanel).border(1.dp, currentAccentLow)
                     ) {
-                        listOf("Quick Ping" to "-sn", "Turbo Scan" to "-F -T5 --open", "Stealth" to "-sS -Pn -T4", "Aggressive" to "-A -v -T4", "All Ports" to "-p- -T4", "Services" to "-sV -sC", "Fast Scan" to "-F -T4", "OS Detect" to "-O --osscan-guess").forEach { (name, cmd) ->
+                        listOf("Quick Ping" to "-sn", "Turbo Scan" to "-F -T5 --open", "Stealth (root)" to "-sS -Pn -T4", "Aggressive" to "-A -v -T4", "All Ports" to "-p- -T4", "Services" to "-sV -sC", "Fast Scan" to "-F -T4", "OS Detect" to "-O --osscan-guess").forEach { (name, cmd) ->
                             DropdownMenuItem(text = { Column { Text(name, color = currentAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold); Text(cmd, color = currentText.copy(0.7f), fontSize = 10.sp, fontFamily = FontFamily.Monospace) } }, onClick = { viewModel.options = cmd; showOptionsSuggestions = false })
                         }
                     }
@@ -86,13 +88,13 @@ fun ScannerScreen(viewModel: ScannerViewModel) {
         Spacer(modifier = Modifier.height(12.dp))
         Text("QUICK ACTIONS", color = currentAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            HexButton("NMAP", Icons.Default.Router, accent = currentAccent, accentLow = currentAccentLow, panel = currentPanel) { val t = viewModel.target.trim(); if (t.isNotEmpty()) viewModel.runRootCommand("nmap ${viewModel.options} $t") else viewModel.runRootCommand("echo '![ERR] NO TARGET SPECIFIED'") }
+            HexButton("NMAP", Icons.Default.Router, accent = currentAccent, accentLow = currentAccentLow, panel = currentPanel) { val t = viewModel.target.trim(); if (t.isNotEmpty()) runTermuxCommand("nmap " + viewModel.options + " " + viewModel.shellQuote(t)) else viewModel.reportTermuxSetupRequired("NO TARGET SPECIFIED") }
             HexButton("TRIAGE", Icons.Default.Explore, accent = Color.Yellow, accentLow = Color.Yellow.copy(0.2f), panel = currentPanel) { viewModel.runTriage() }
-            HexButton("NIKTO", Icons.Default.BugReport, accent = currentAccent, accentLow = currentAccentLow, panel = currentPanel) { val t = viewModel.target.trim(); if (t.isNotEmpty()) viewModel.runRootCommand("perl /data/data/com.termux/files/home/nikto/program/nikto.pl -h $t") else viewModel.runRootCommand("echo '![ERR] NO TARGET SPECIFIED'") }
-            HexButton("WHATWEB", Icons.Default.Language, accent = currentAccent, accentLow = currentAccentLow, panel = currentPanel) { val t = viewModel.target.trim(); if (t.isNotEmpty()) viewModel.runRootCommand("ruby /data/data/com.termux/files/home/WhatWeb/whatweb $t") else viewModel.runRootCommand("echo '![ERR] NO TARGET SPECIFIED'") }
-            HexButton("WHOIS", Icons.Default.Info, accent = currentAccent, accentLow = currentAccentLow, panel = currentPanel) { val t = viewModel.target.trim(); if (t.isNotEmpty()) viewModel.runRootCommand("whois $t") else viewModel.runRootCommand("echo '![ERR] NO TARGET SPECIFIED'") }
+            HexButton("NIKTO", Icons.Default.BugReport, accent = currentAccent, accentLow = currentAccentLow, panel = currentPanel) { val t = viewModel.target.trim(); if (t.isNotEmpty()) runTermuxCommand("perl /data/data/com.termux/files/home/nikto/program/nikto.pl -h " + viewModel.shellQuote(t)) else viewModel.reportTermuxSetupRequired("NO TARGET SPECIFIED") }
+            HexButton("WHATWEB", Icons.Default.Language, accent = currentAccent, accentLow = currentAccentLow, panel = currentPanel) { val t = viewModel.target.trim(); if (t.isNotEmpty()) runTermuxCommand("cd /data/data/com.termux/files/home/WhatWeb && bundle exec ./whatweb " + viewModel.shellQuote(t)) else viewModel.reportTermuxSetupRequired("NO TARGET SPECIFIED") }
+            HexButton("WHOIS", Icons.Default.Info, accent = currentAccent, accentLow = currentAccentLow, panel = currentPanel) { val t = viewModel.target.trim(); if (t.isNotEmpty()) runTermuxCommand("whois " + viewModel.shellQuote(t)) else viewModel.reportTermuxSetupRequired("NO TARGET SPECIFIED") }
             HexButton("DNSENUM", Icons.Default.Dns, accent = currentAccent, accentLow = currentAccentLow, panel = currentPanel) { viewModel.currentScreen = Screen.DNSENUM }
-            HexButton("STOP", Icons.Default.Stop, isError = true, accent = currentAccent, accentLow = currentAccentLow, panel = currentPanel) { viewModel.runRootCommand("pkill nmap || pkill perl || pkill ruby") }
+            HexButton("STOP", Icons.Default.Stop, isError = true, accent = currentAccent, accentLow = currentAccentLow, panel = currentPanel) { runTermuxCommand("pkill -f 'nmap|nikto|whatweb|dnsenum' 2>/dev/null || true") }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -105,25 +107,25 @@ fun ScannerScreen(viewModel: ScannerViewModel) {
             Spacer(Modifier.width(8.dp))
             IconButton(onClick = { viewModel.isDarkMode = !viewModel.isDarkMode }, modifier = Modifier.size(24.dp)) { Icon(imageVector = Icons.Default.DarkMode, contentDescription = "Theme Toggle", tint = currentAccent.copy(alpha = 0.5f), modifier = Modifier.size(16.dp)) }
         }
-        
+
         Box(modifier = Modifier.weight(1f).fillMaxWidth().background(terminalBg, RoundedCornerShape(8.dp)).border(1.dp, currentAccentLow, RoundedCornerShape(8.dp)).padding(1.dp)) {
             Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if (isDarkMode) Color(0xFF080808) else Color(0xFFF0F2F5), terminalBg))))
             SelectionContainer {
                 LazyColumn(modifier = Modifier.fillMaxSize().padding(10.dp)) {
                     items(viewModel.logs) { log ->
                         val color = when {
-                            log.contains("open", true) || log.contains("vulnerable", true) || 
-                            log.contains("found", true) || log.contains("[✔]", true) || 
+                            log.contains("open", true) || log.contains("vulnerable", true) ||
+                            log.contains("found", true) || log.contains("[✔]", true) ||
                             log.contains("[200 OK]", true) || log.contains("Title[", true) ||
                             log.contains("Country[", true) || log.contains("HTTPS[", true) -> currentOk
-                            
-                            log.contains("port", true) || log.contains("service", true) || 
+
+                            log.contains("port", true) || log.contains("service", true) ||
                             log.contains("warning", true) || log.contains("[#]", true) ||
                             log.contains("IP[", true) || log.contains("Email[", true) -> Color.Yellow
-                            
-                            log.contains("![ERR]", true) || log.contains("failed", true) || 
+
+                            log.contains("![ERR]", true) || log.contains("failed", true) ||
                             log.contains("denied", true) || log.contains("![CRITICAL]", true) -> Color.Red
-                            
+
                             else -> currentText.copy(alpha = 0.7f)
                         }
                         Text(text = log, color = color, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp)
@@ -140,7 +142,7 @@ fun ScannerScreen(viewModel: ScannerViewModel) {
                 text = {
                     SelectionContainer {
                         Text(
-                            text = "-sS  -> SYN Scan (rápido, sigiloso)\n-sT  -> TCP Connect Scan\n-sU  -> UDP Scan\n-sV  -> Detección de versiones\n-A   -> Escaneo agresivo (SO, scripts, traceroute)\n-O   -> Detección de sistema operativo\n--script vuln -> Scripts de vulnerabilidades\n-p 80,443 -> Puertos específicos\n-p-  -> Todos los puertos (1–65535)\n-T4  -> Acelera el escaneo\n--open -> Solo mostrar puertos abiertos\n-v   -> Verbose\n--script xxx -> NSE script",
+                            text = "-sS  -> SYN Scan (requiere root)\n-sT  -> TCP Connect Scan (sin root)\n-sU  -> UDP Scan\n-sV  -> Detección de versiones\n-A   -> Escaneo agresivo (SO, scripts, traceroute)\n-O   -> Detección de sistema operativo\n--script vuln -> Scripts de vulnerabilidades\n-p 80,443 -> Puertos específicos\n-p-  -> Todos los puertos (1–65535)\n-T4  -> Acelera el escaneo\n--open -> Solo mostrar puertos abiertos\n-v   -> Verbose\n--script xxx -> NSE script",
                             color = currentText,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 12.sp
@@ -156,7 +158,7 @@ fun ScannerScreen(viewModel: ScannerViewModel) {
                 onDismissRequest = { viewModel.showTriageDialog = false },
                 containerColor = currentPanel,
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
-                title = { 
+                title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Explore, contentDescription = null, tint = Color.Yellow)
                         Spacer(Modifier.width(8.dp))
@@ -173,9 +175,9 @@ fun ScannerScreen(viewModel: ScannerViewModel) {
                             LazyColumn(modifier = Modifier.heightIn(max = 300.dp)) {
                                 items(viewModel.triageResults) { (label, cmd) ->
                                     Card(
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { 
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable {
                                             viewModel.showTriageDialog = false
-                                            viewModel.runRootCommand(cmd) 
+                                            runTermuxCommand(cmd)
                                         },
                                         colors = CardDefaults.cardColors(containerColor = Color.Black.copy(0.3f)),
                                         border = BorderStroke(1.dp, Color.Yellow.copy(0.3f))

@@ -2,12 +2,26 @@ package com.example.hexrootscan.logic
 
 import android.app.Application
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.app.Activity
+import android.app.PendingIntent
+import android.net.Uri
+import android.os.Build
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlinx.coroutines.withContext
 import java.io.*
 import java.text.SimpleDateFormat
@@ -28,7 +42,7 @@ class ScannerViewModel(application: Application) : AndroidViewModel(application)
     var status by mutableStateOf(ExecutionStatus.IDLE)
     
     var target by mutableStateOf("")
-    var options by mutableStateOf("-sS -Pn -T4")
+    var options by mutableStateOf("-sT -Pn -T4")
     var logs by mutableStateOf(listOf("💀 SYSTEM INITIALIZED - READY FOR RECON"))
     
     var terminalLogs by mutableStateOf(listOf("HEX-ROOT-TERMINAL v1.2", "Hybrid Engine Active", ""))
@@ -36,6 +50,7 @@ class ScannerViewModel(application: Application) : AndroidViewModel(application)
 
     var isDarkMode by mutableStateOf(true)
     var shodanKey by mutableStateOf(prefs.getString("shodan_key", "") ?: "")
+    var shodanResults by mutableStateOf(listOf("Shodan results will appear here."))
 
     var explorerFiles by mutableStateOf(listOf<File>())
     var selectedFileContent by mutableStateOf<String?>(null)
@@ -44,9 +59,29 @@ class ScannerViewModel(application: Application) : AndroidViewModel(application)
     var triageResults by mutableStateOf(listOf<Pair<String, String>>())
     var showTriageDialog by mutableStateOf(false)
 
+    private var nextTermuxCommandId = 1
+    private val pendingTermuxCommands = mutableSetOf<Int>()
+    private val termuxTimeouts = mutableMapOf<Int, Job>()
+    private val termuxResultsReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) { intent?.let(::handleTermuxResult) }
+    }
+
     init {
+        val filter = IntentFilter(TermuxRunCommandContract.ACTION_RESULT)
+        if (Build.VERSION.SDK_INT >= 33) {
+            getApplication<Application>().registerReceiver(termuxResultsReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            getApplication<Application>().registerReceiver(termuxResultsReceiver, filter)
+        }
         if (!exportDir.exists()) exportDir.mkdirs()
         refreshExplorer()
+    }
+
+    override fun onCleared() {
+        getApplication<Application>().unregisterReceiver(termuxResultsReceiver)
+        termuxTimeouts.values.forEach(Job::cancel)
+        super.onCleared()
     }
 
     fun updateShodanKey(newKey: String) {
@@ -58,67 +93,161 @@ class ScannerViewModel(application: Application) : AndroidViewModel(application)
         return text.replace(Regex("\u001B\\[[0-9;]*[mK]"), "")
     }
 
-    fun runRootCommand(command: String, forceUser: Boolean = false) {
+    fun reportTermuxSetupRequired(reason: String? = null) {
+        if (!reason.isNullOrBlank()) updateLogs("![SETUP] $reason")
+        updateLogs("![SETUP] Install and open Termux at least once.")
+        updateLogs("![SETUP] Grant HexRootScan “Run commands in Termux environment” permission.")
+        updateLogs("![SETUP] Enable allow-external-apps=true in ~/.termux/termux.properties, then run termux-reload-settings.")
+    }
+
+    fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+
+    fun runTermuxCommand(command: String) {
+        val app = getApplication<Application>()
+        if (ContextCompat.checkSelfPermission(app, TermuxRunCommandContract.PERMISSION) != PackageManager.PERMISSION_GRANTED) {
+            reportTermuxSetupRequired("Termux command permission is not granted.")
+            return
+        }
+        val installed = try {
+            app.packageManager.getPackageInfo(TermuxRunCommandContract.PACKAGE, 0)
+            true
+        } catch (_: Exception) { false }
+        if (!installed) {
+            reportTermuxSetupRequired("Termux is not installed. Install and open Termux, then retry.")
+            return
+        }
+
+        val id = nextTermuxCommandId++
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        val callbackIntent = Intent(app, TermuxResultReceiver::class.java)
+            .putExtra(TermuxRunCommandContract.EXTRA_EXECUTION_ID, id)
+        val callback = PendingIntent.getBroadcast(app, id, callbackIntent, flags)
+        val termuxIntent = Intent(TermuxRunCommandContract.ACTION_RUN_COMMAND).apply {
+            setClassName(TermuxRunCommandContract.PACKAGE, TermuxRunCommandContract.SERVICE)
+            putExtra(TermuxRunCommandContract.EXTRA_COMMAND_PATH, TermuxRunCommandContract.BASH_PATH)
+            putExtra(TermuxRunCommandContract.EXTRA_ARGUMENTS, arrayOf("-lc", command))
+            putExtra(TermuxRunCommandContract.EXTRA_WORKDIR, TermuxRunCommandContract.HOME_PATH)
+            putExtra(TermuxRunCommandContract.EXTRA_BACKGROUND, true)
+            putExtra(TermuxRunCommandContract.EXTRA_COMMAND_LABEL, "HexRootScan")
+            putExtra(TermuxRunCommandContract.EXTRA_COMMAND_DESCRIPTION, "Run the selected command in Termux.")
+            putExtra(TermuxRunCommandContract.EXTRA_PENDING_INTENT, callback)
+        }
+
+        pendingTermuxCommands.add(id)
+        status = ExecutionStatus.WORKING
+        updateLogs("[TERMUX] $ $command")
+        try {
+            app.startService(termuxIntent)
+            termuxTimeouts[id] = viewModelScope.launch {
+                delay(15 * 60 * 1000L)
+                if (pendingTermuxCommands.remove(id)) {
+                    termuxTimeouts.remove(id)
+                    updateLogs("![WARN] No result from Termux. Check its permission and allow-external-apps setting.")
+                    finishTermuxStatusWhenIdle()
+                }
+            }
+        } catch (e: Exception) {
+            pendingTermuxCommands.remove(id)
+            updateLogs("![ERR] Could not start Termux command: ${e.localizedMessage ?: e.javaClass.simpleName}")
+            finishTermuxStatusWhenIdle()
+        }
+    }
+
+    private fun handleTermuxResult(intent: Intent) {
+        val id = intent.getIntExtra(TermuxRunCommandContract.EXTRA_EXECUTION_ID, -1)
+        if (!pendingTermuxCommands.remove(id)) return
+        termuxTimeouts.remove(id)?.cancel()
+        val stdout = intent.getStringExtra(TermuxRunCommandContract.EXTRA_STDOUT).orEmpty().takeLast(16_000)
+        val stderr = intent.getStringExtra(TermuxRunCommandContract.EXTRA_STDERR).orEmpty().takeLast(8_000)
+        val exitCode = intent.getIntExtra(TermuxRunCommandContract.EXTRA_EXIT_CODE, -1)
+        val errorCode = intent.getIntExtra(TermuxRunCommandContract.EXTRA_ERROR_CODE, Activity.RESULT_OK)
+        val errorMessage = intent.getStringExtra(TermuxRunCommandContract.EXTRA_ERROR_MESSAGE).orEmpty()
+        if (errorCode != Activity.RESULT_OK || errorMessage.isNotBlank()) {
+            updateLogs("![ERR] Termux: ${errorMessage.ifBlank { "command could not be started" }}")
+        }
+        stdout.lineSequence().filter(String::isNotBlank).forEach { updateLogs("[TERMUX] ${stripAnsi(it)}") }
+        stderr.lineSequence().filter(String::isNotBlank).forEach { updateLogs("![ERR] ${stripAnsi(it)}") }
+        if (exitCode != 0) updateLogs("![ERR] Termux command exited with code $exitCode")
+        if (stdout.isBlank() && stderr.isBlank() && errorMessage.isBlank()) updateLogs("[TERMUX] Command finished with exit code $exitCode")
+        finishTermuxStatusWhenIdle()
+    }
+
+    private fun finishTermuxStatusWhenIdle() {
+        if (pendingTermuxCommands.isNotEmpty()) {
+            status = ExecutionStatus.WORKING
+            return
+        }
+        status = ExecutionStatus.FINISHED
+        viewModelScope.launch {
+            delay(1800)
+            if (pendingTermuxCommands.isEmpty() && status == ExecutionStatus.FINISHED) status = ExecutionStatus.IDLE
+        }
+    }
+
+    fun runShodanScan(useApiKey: Boolean = false) {
+        val requestedTarget = target.trim()
+        val requestedKey = shodanKey.trim()
+        val source = if (useApiKey) "SHODAN API" else "SHODAN FREE API"
+        if (requestedTarget.isBlank()) {
+            shodanResults = listOf("Enter an IP address or host name first.")
+            return
+        }
+        if (!Regex("^[A-Za-z0-9.-]{1,253}$").matches(requestedTarget)) {
+            shodanResults = listOf("Invalid target. Use an IP address or host name.")
+            return
+        }
+        if (useApiKey && requestedKey.isBlank()) {
+            shodanResults = listOf("Enter a Shodan API key to use API SCAN.")
+            return
+        }
+
         viewModelScope.launch(Dispatchers.IO) {
-            withContext(Dispatchers.Main) { status = ExecutionStatus.WORKING }
-            val useRoot = !forceUser
-            
+            withContext(Dispatchers.Main) {
+                status = ExecutionStatus.WORKING
+                shodanResults = listOf("Connecting to $source…")
+            }
+            var connection: HttpURLConnection? = null
             try {
-                val setupEnv = "export PREFIX=/data/data/com.termux/files/usr\n" +
-                              "export HOME=/data/data/com.termux/files/home\n" +
-                              "export PATH=\$PREFIX/bin:\$PREFIX/bin/applets:\$HOME/bin:\$PATH\n" +
-                              "export LD_LIBRARY_PATH=\$PREFIX/lib\n" +
-                              "export LANG=en_US.UTF-8\n"
-
-                val process = if (useRoot) {
-                    try {
-                        Runtime.getRuntime().exec("su")
-                    } catch (e: Exception) {
-                        withContext(Dispatchers.Main) { logs = logs + "![WARN] ROOT UNAVAILABLE - TRYING USER SHELL" }
-                        Runtime.getRuntime().exec("sh")
-                    }
-                } else {
-                    Runtime.getRuntime().exec("sh")
+                val safeTarget = Uri.encode(requestedTarget)
+                val endpoint = if (useApiKey) {
+                    "https://api.shodan.io/shodan/host/$safeTarget?key=${Uri.encode(requestedKey)}"
+                } else "https://internetdb.shodan.io/$safeTarget"
+                connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 10_000
+                    readTimeout = 15_000
+                    useCaches = false
+                    setRequestProperty("Accept", "application/json")
                 }
-
-                val os = DataOutputStream(process.outputStream)
-                os.write(setupEnv.toByteArray())
-                os.write(("$command\n").toByteArray())
-                os.write("exit\n".toByteArray())
-                os.flush()
-
-                val reader = BufferedReader(InputStreamReader(process.inputStream))
-                var line: String?
-                while (reader.readLine().also { line = it } != null) {
-                    val cleanLine = stripAnsi(line!!)
-                    withContext(Dispatchers.Main) {
-                        updateLogs(cleanLine)
-                    }
-                }
-
-                val errorReader = BufferedReader(InputStreamReader(process.errorStream))
-                while (errorReader.readLine().also { line = it } != null) {
-                    val cleanLine = stripAnsi(line!!)
-                    withContext(Dispatchers.Main) {
-                        updateLogs("![ERR] $cleanLine")
-                    }
-                }
-
-                process.waitFor()
-                withContext(Dispatchers.Main) { 
-                    updateLogs("[✔] EXECUTION_FINISHED")
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }?.take(16_000).orEmpty()
+                val output = listOf("[$source] HTTP $code") + formatJsonOrRaw(body).lines()
+                withContext(Dispatchers.Main) {
+                    shodanResults = output
+                    output.forEach(::updateLogs)
                     status = ExecutionStatus.FINISHED
                 }
-                delay(2000)
-                withContext(Dispatchers.Main) { status = ExecutionStatus.IDLE }
             } catch (e: Exception) {
-                withContext(Dispatchers.Main) { 
-                    updateLogs("![CRITICAL] ${e.message}")
+                val output = listOf("[$source] Request failed", e.localizedMessage ?: e.javaClass.simpleName)
+                withContext(Dispatchers.Main) {
+                    shodanResults = output
+                    output.forEach(::updateLogs)
                     status = ExecutionStatus.FINISHED
                 }
-                delay(2000)
+            } finally {
+                connection?.disconnect()
+                delay(1500)
                 withContext(Dispatchers.Main) { status = ExecutionStatus.IDLE }
             }
+        }
+    }
+
+    private fun formatJsonOrRaw(body: String): String {
+        if (body.isBlank()) return "No response body."
+        return try { JSONObject(body).toString(2) } catch (_: Exception) {
+            try { JSONArray(body).toString(2) } catch (_: Exception) { body }
         }
     }
 
@@ -138,13 +267,12 @@ class ScannerViewModel(application: Application) : AndroidViewModel(application)
         logs = listOf("💀 TERMINAL RESET")
     }
 
-    fun runTerminalCommand() {
+    fun runTerminalCommand(execute: (String) -> Unit) {
         val cmd = terminalInput.trim()
         if (cmd.isEmpty()) return
-        terminalLogs = terminalLogs + "root@hex:# $cmd"
-        val toRun = terminalInput
+        terminalLogs = terminalLogs + "termux@hex:~$ $cmd"
         terminalInput = ""
-        runRootCommand(toRun)
+        execute(cmd)
     }
 
     fun exportLogs() {
@@ -189,8 +317,9 @@ class ScannerViewModel(application: Application) : AndroidViewModel(application)
         val recommendations = mutableListOf<Pair<String, String>>()
         ports.forEach { port -> recommendations.addAll(getRecommendations(port)) }
         if (target.isNotEmpty()) {
-            recommendations.add("Whois Info" to "whois $target")
-            recommendations.add("IP Info (CURL)" to "curl ipinfo.io/$target")
+            val safeTarget = shellQuote(target)
+            recommendations.add("Whois Info" to "whois $safeTarget")
+            recommendations.add("IP Info (CURL)" to "curl -sS --max-time 8 ${shellQuote("https://ipinfo.io/$target")}")
         }
         triageResults = recommendations.distinct()
         showTriageDialog = true
@@ -208,20 +337,21 @@ class ScannerViewModel(application: Application) : AndroidViewModel(application)
     private fun getRecommendations(port: Int): List<Pair<String, String>> {
         val recs = mutableListOf<Pair<String, String>>()
         val t = target.ifEmpty { "TARGET" }
-        recs.add("Nmap Service Detect (P$port)" to "nmap -sV -p $port $t")
+        val safeTarget = shellQuote(t)
+        recs.add("Nmap Service Detect (P$port)" to "nmap -sT -sV -p $port $safeTarget")
         when (port) {
             80, 8080, 8000, 81 -> {
-                recs.add("HTTP Headers (P$port)" to "curl -I --max-time 8 http://$t:$port")
-                recs.add("WhatWeb (P$port)" to "whatweb http://$t:$port")
+                recs.add("HTTP Headers (P$port)" to "curl -I --max-time 8 ${shellQuote("http://$t:$port")}")
+                recs.add("WhatWeb (P$port)" to "cd \"\$HOME/WhatWeb\" && bundle exec ./whatweb ${shellQuote("http://$t:$port")}")
             }
             443, 8443, 7443 -> {
-                recs.add("HTTPS Headers (P$port)" to "curl -I -k --max-time 8 https://$t:$port")
-                recs.add("WhatWeb SSL (P$port)" to "whatweb https://$t:$port")
+                recs.add("HTTPS Headers (P$port)" to "curl -I -k --max-time 8 ${shellQuote("https://$t:$port")}")
+                recs.add("WhatWeb SSL (P$port)" to "cd \"\$HOME/WhatWeb\" && bundle exec ./whatweb ${shellQuote("https://$t:$port")}")
             }
-            21 -> recs.add("FTP Banner (P21)" to "timeout 5 nc -w 3 $t 21")
-            22 -> recs.add("SSH Banner (P22)" to "timeout 5 nc -w 3 $t 22")
-            25, 587, 465 -> recs.add("SMTP EHLO (P$port)" to "echo EHLO | nc -w 3 $t $port")
-            53 -> recs.add("DNS Zone Transfer" to "dig @$t axfr")
+            21 -> recs.add("FTP Banner (P21)" to "timeout 5 nc -w 3 $safeTarget 21")
+            22 -> recs.add("SSH Banner (P22)" to "timeout 5 nc -w 3 $safeTarget 22")
+            25, 587, 465 -> recs.add("SMTP EHLO (P$port)" to "echo EHLO | nc -w 3 $safeTarget $port")
+            53 -> recs.add("DNS Zone Transfer" to "dig @$safeTarget axfr")
         }
         return recs
     }

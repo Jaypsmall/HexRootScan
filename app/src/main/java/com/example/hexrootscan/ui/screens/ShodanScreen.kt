@@ -56,7 +56,11 @@ fun ShodanScreen(viewModel: ScannerViewModel) {
     val currentPanel = if (isDarkMode) HexPanel else Color.White
     val currentText = if (isDarkMode) HexText else Color(0xFF333333)
     val terminalBg = if (isDarkMode) Color.Black else Color(0xFFE9EDF0)
-    val currentOk = if (isDarkMode) HexOk else Color(0xFF008800)
+    val freeScanBg = if (isDarkMode) Color(0xFF1C2B4A) else Color(0xFFE5ECFF)
+    val freeScanFg = if (isDarkMode) Color(0xFFD6E1FF) else Color(0xFF244BB5)
+    val resultText = if (isDarkMode) Color(0xFFE3EAF4) else Color(0xFF1F2933)
+    val resultAccent = if (isDarkMode) Color(0xFF9DB8FF) else Color(0xFF244BB5)
+    val resultOk = if (isDarkMode) Color(0xFF62E58D) else Color(0xFF176B3A)
 
     Column(modifier = Modifier.fillMaxSize().padding(8.dp)) {
         Text("SHODAN INTELLIGENCE ENGINE", color = currentAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -78,35 +82,39 @@ fun ShodanScreen(viewModel: ScannerViewModel) {
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                onClick = { 
+                onClick = {
                     viewModel.updateShodanKey(viewModel.shodanKey)
-                    viewModel.runRootCommand("curl -s https://api.shodan.io/shodan/host/${viewModel.target}?key=${viewModel.shodanKey}")
+                    viewModel.runShodanScan(useApiKey = true)
                 },
                 modifier = Modifier.weight(1f).height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = currentAccent),
+                colors = ButtonDefaults.buttonColors(containerColor = currentAccent, contentColor = Color.White),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Icon(Icons.Default.WifiTethering, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.WifiTethering, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
                 Spacer(Modifier.width(8.dp))
-                Text("API SCAN", fontWeight = FontWeight.Bold)
+                Text("API SCAN", fontWeight = FontWeight.Bold, color = Color.White)
             }
 
             Button(
-                onClick = { 
-                    viewModel.runRootCommand("curl -s https://internetdb.shodan.io/${viewModel.target}")
-                },
+                onClick = { viewModel.runShodanScan() },
                 modifier = Modifier.weight(1f).height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = currentAccentLow),
+                colors = ButtonDefaults.buttonColors(containerColor = freeScanBg, contentColor = freeScanFg),
                 shape = RoundedCornerShape(8.dp),
                 border = BorderStroke(1.dp, currentAccent)
             ) {
-                Icon(Icons.Default.CloudQueue, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.CloudQueue, contentDescription = null, modifier = Modifier.size(18.dp), tint = freeScanFg)
                 Spacer(Modifier.width(8.dp))
-                Text("FREE SCAN", fontWeight = FontWeight.Bold, color = currentAccent)
+                Text("FREE SCAN", fontWeight = FontWeight.Bold, color = freeScanFg)
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            "FREE SCAN uses Shodan InternetDB and needs no API key. Both scans work without su.",
+            color = if (isDarkMode) Color(0xFFC0CAD8) else Color(0xFF4C5664),
+            fontSize = 10.sp
+        )
+        Spacer(modifier = Modifier.height(14.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp).fillMaxWidth()) {
             Icon(Icons.Default.Analytics, contentDescription = null, tint = currentAccent, modifier = Modifier.size(14.dp))
@@ -127,26 +135,23 @@ fun ShodanScreen(viewModel: ScannerViewModel) {
             Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if (isDarkMode) Color(0xFF080808) else Color(0xFFF0F2F5), terminalBg))))
             SelectionContainer {
                 LazyColumn(modifier = Modifier.fillMaxSize().padding(10.dp)) {
-                    items(viewModel.logs.filter { it.contains("shodan", true) || it.contains("{", true) || it.contains("ip_str", true) || it.contains("port", true) || logContainsShodanKeywords(it) }) { log ->
+                    items(viewModel.shodanResults) { log ->
                         Text(
                             text = log,
                             color = when {
-                                log.contains("vulnerabilities", true) || log.contains("ports", true) -> currentAccent
-                                log.contains("ip_str", true) || log.contains("org", true) -> currentOk
-                                else -> currentText.copy(alpha = 0.8f)
+                                log.contains("Request failed", true) || log.contains("HTTP 4") || log.contains("HTTP 5") -> Color(0xFFE05252)
+                                log.contains("HTTP 2") -> resultOk
+                                log.contains("vulnerabilities", true) || log.contains("ports", true) -> resultAccent
+                                log.contains("ip_str", true) || log.contains("org", true) || log.contains("hostnames", true) -> resultOk
+                                else -> resultText
                             },
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp
                         )
                     }
                 }
             }
         }
     }
-}
-
-private fun logContainsShodanKeywords(text: String): Boolean {
-    val keywords = listOf("asn", "country_name", "hostnames", "domains", "isp", "data", "product", "version")
-    return keywords.any { text.contains(it, true) }
 }
