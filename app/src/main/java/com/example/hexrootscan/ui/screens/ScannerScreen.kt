@@ -29,6 +29,7 @@ import com.example.hexrootscan.logic.Screen
 import com.example.hexrootscan.ui.components.HexButton
 import com.example.hexrootscan.ui.components.HexInput
 import com.example.hexrootscan.ui.components.StatusLed
+import com.example.hexrootscan.ui.components.getLogColor
 import com.example.hexrootscan.ui.components.rememberTermuxCommandRunner
 import com.example.hexrootscan.ui.theme.*
 
@@ -38,8 +39,8 @@ fun ScannerScreen(viewModel: ScannerViewModel) {
     val isDarkMode = viewModel.isDarkMode
     val runTermuxCommand = rememberTermuxCommandRunner(viewModel)
     val currentPanel = if (isDarkMode) HexPanel else Color.White
-    val currentAccent = HexAccent
-    val currentAccentLow = if (isDarkMode) HexAccentLow else Color(0xFFD0E0FF)
+    val currentAccent = viewModel.currentAccentColor
+    val currentAccentLow = if (isDarkMode) viewModel.currentAccentLowColor else Color(0xFFD0E0FF)
     val currentText = if (isDarkMode) HexText else Color(0xFF333333)
     val currentOk = if (isDarkMode) HexOk else Color(0xFF008800)
     val terminalBg = if (isDarkMode) Color.Black else Color(0xFFE9EDF0)
@@ -91,7 +92,7 @@ fun ScannerScreen(viewModel: ScannerViewModel) {
             HexButton("NMAP", Icons.Default.Router, accent = currentAccent, accentLow = currentAccentLow, panel = currentPanel) { val t = viewModel.target.trim(); if (t.isNotEmpty()) runTermuxCommand("nmap " + viewModel.options + " " + viewModel.shellQuote(t)) else viewModel.reportTermuxSetupRequired("NO TARGET SPECIFIED") }
             HexButton("TRIAGE", Icons.Default.Explore, accent = Color.Yellow, accentLow = Color.Yellow.copy(0.2f), panel = currentPanel) { viewModel.runTriage() }
             HexButton("NIKTO", Icons.Default.BugReport, accent = currentAccent, accentLow = currentAccentLow, panel = currentPanel) { val t = viewModel.target.trim(); if (t.isNotEmpty()) runTermuxCommand("perl /data/data/com.termux/files/home/nikto/program/nikto.pl -h " + viewModel.shellQuote(t)) else viewModel.reportTermuxSetupRequired("NO TARGET SPECIFIED") }
-            HexButton("WHATWEB", Icons.Default.Language, accent = currentAccent, accentLow = currentAccentLow, panel = currentPanel) { val t = viewModel.target.trim(); if (t.isNotEmpty()) runTermuxCommand("cd /data/data/com.termux/files/home/WhatWeb && bundle exec ./whatweb " + viewModel.shellQuote(t)) else viewModel.reportTermuxSetupRequired("NO TARGET SPECIFIED") }
+            HexButton("WHATWEB", Icons.Default.Language, accent = currentAccent, accentLow = currentAccentLow, panel = currentPanel) { val t = viewModel.target.trim(); if (t.isNotEmpty()) runTermuxCommand("cd /data/data/com.termux/files/home/WhatWeb && (bundle exec ./whatweb " + viewModel.shellQuote(t) + " 2>/dev/null || ruby ./whatweb " + viewModel.shellQuote(t) + ")") else viewModel.reportTermuxSetupRequired("NO TARGET SPECIFIED") }
             HexButton("WHOIS", Icons.Default.Info, accent = currentAccent, accentLow = currentAccentLow, panel = currentPanel) { val t = viewModel.target.trim(); if (t.isNotEmpty()) runTermuxCommand("whois " + viewModel.shellQuote(t)) else viewModel.reportTermuxSetupRequired("NO TARGET SPECIFIED") }
             HexButton("DNSENUM", Icons.Default.Dns, accent = currentAccent, accentLow = currentAccentLow, panel = currentPanel) { viewModel.currentScreen = Screen.DNSENUM }
             HexButton("STOP", Icons.Default.Stop, isError = true, accent = currentAccent, accentLow = currentAccentLow, panel = currentPanel) { runTermuxCommand("pkill -f 'nmap|nikto|whatweb|dnsenum' 2>/dev/null || true") }
@@ -113,21 +114,7 @@ fun ScannerScreen(viewModel: ScannerViewModel) {
             SelectionContainer {
                 LazyColumn(modifier = Modifier.fillMaxSize().padding(10.dp)) {
                     items(viewModel.logs) { log ->
-                        val color = when {
-                            log.contains("open", true) || log.contains("vulnerable", true) ||
-                            log.contains("found", true) || log.contains("[✔]", true) ||
-                            log.contains("[200 OK]", true) || log.contains("Title[", true) ||
-                            log.contains("Country[", true) || log.contains("HTTPS[", true) -> currentOk
-
-                            log.contains("port", true) || log.contains("service", true) ||
-                            log.contains("warning", true) || log.contains("[#]", true) ||
-                            log.contains("IP[", true) || log.contains("Email[", true) -> Color.Yellow
-
-                            log.contains("![ERR]", true) || log.contains("failed", true) ||
-                            log.contains("denied", true) || log.contains("![CRITICAL]", true) -> Color.Red
-
-                            else -> currentText.copy(alpha = 0.7f)
-                        }
+                        val color = getLogColor(log, isDarkMode, currentAccent, currentOk)
                         Text(text = log, color = color, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp)
                     }
                 }

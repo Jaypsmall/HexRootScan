@@ -56,6 +56,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,13 +96,10 @@ import com.example.hexrootscan.ui.screens.SettingsScreen
 import com.example.hexrootscan.ui.screens.ShodanScreen
 import com.example.hexrootscan.ui.screens.TerminalScreen
 import com.example.hexrootscan.ui.theme.GrisPlata
-import com.example.hexrootscan.ui.theme.HexAccent
-import com.example.hexrootscan.ui.theme.HexAccentLow
 import com.example.hexrootscan.ui.theme.HexBg
 import com.example.hexrootscan.ui.theme.HexPanel
 import com.example.hexrootscan.ui.theme.HexRootScanTheme
 import com.example.hexrootscan.ui.theme.HexText
-import com.example.hexrootscan.ui.theme.HexYellow
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -132,14 +132,36 @@ class MainActivity : ComponentActivity() {
 fun HexRootReconApp(viewModel: ScannerViewModel = viewModel()) {
     val isDarkMode = viewModel.isDarkMode
     val currentPanel = if (isDarkMode) HexPanel else Color.White
-    val currentAccent = HexAccent
-    val currentAccentLow = if (isDarkMode) HexAccentLow else Color(0xFFD0E0FF)
+    val currentAccent = viewModel.currentAccentColor
+    val currentAccentLow = if (isDarkMode) viewModel.currentAccentLowColor else Color(0xFFD0E0FF)
     val currentText = if (isDarkMode) HexText else Color(0xFF333333)
     val currentBg = if (isDarkMode) HexBg else GrisPlata
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var showMenu by remember { mutableStateOf(false) }
+
+    val screens = remember { listOf(Screen.SCANNER, Screen.TERMINAL, Screen.DNSENUM, Screen.EXPLORER, Screen.SHODAN, Screen.INSTALLER, Screen.SETTINGS) }
+    val initialPageIndex = remember { screens.indexOf(viewModel.currentScreen).coerceAtLeast(0) }
+    val pagerState = rememberPagerState(
+        initialPage = initialPageIndex,
+        pageCount = { screens.size }
+    )
+
+    LaunchedEffect(viewModel.currentScreen) {
+        val targetPage = screens.indexOf(viewModel.currentScreen)
+        if (targetPage >= 0 && targetPage != pagerState.currentPage) {
+            pagerState.animateScrollToPage(targetPage)
+        }
+    }
+
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.collect { page ->
+            if (page in screens.indices && viewModel.currentScreen != screens[page]) {
+                viewModel.currentScreen = screens[page]
+            }
+        }
+    }
 
     val titleShadow = Shadow(
         color = Color.Black.copy(alpha = 0.8f),
@@ -149,7 +171,7 @@ fun HexRootReconApp(viewModel: ScannerViewModel = viewModel()) {
 
     val hexTitle = buildAnnotatedString {
         val hexRootStyle = SpanStyle(
-            color = HexAccent,
+            color = currentAccent,
             fontWeight = FontWeight.Black,
             shadow = titleShadow,
             fontFamily = FontFamily.Monospace
@@ -211,7 +233,7 @@ fun HexRootReconApp(viewModel: ScannerViewModel = viewModel()) {
                             )
                             val drawerTitle = buildAnnotatedString {
                                 val hexRootStyle = SpanStyle(
-                                    color = HexAccent,
+                                    color = currentAccent,
                                     fontWeight = FontWeight.Black,
                                     shadow = titleShadow,
                                     fontFamily = FontFamily.Monospace
@@ -355,14 +377,20 @@ fun HexRootReconApp(viewModel: ScannerViewModel = viewModel()) {
             }
         ) { paddingValues ->
             Box(modifier = Modifier.padding(paddingValues)) {
-                when (viewModel.currentScreen) {
-                    Screen.SCANNER -> ScannerScreen(viewModel)
-                    Screen.TERMINAL -> TerminalScreen(viewModel)
-                    Screen.EXPLORER -> ExplorerScreen(viewModel)
-                    Screen.DNSENUM -> DnsenumScreen(viewModel)
-                    Screen.INSTALLER -> InstallerScreen(viewModel)
-                    Screen.SHODAN -> ShodanScreen(viewModel)
-                    Screen.SETTINGS -> SettingsScreen(viewModel)
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize(),
+                    beyondViewportPageCount = screens.size - 1
+                ) { page ->
+                    when (screens[page]) {
+                        Screen.SCANNER -> ScannerScreen(viewModel)
+                        Screen.TERMINAL -> TerminalScreen(viewModel)
+                        Screen.DNSENUM -> DnsenumScreen(viewModel)
+                        Screen.EXPLORER -> ExplorerScreen(viewModel)
+                        Screen.SHODAN -> ShodanScreen(viewModel)
+                        Screen.INSTALLER -> InstallerScreen(viewModel)
+                        Screen.SETTINGS -> SettingsScreen(viewModel)
+                    }
                 }
             }
         }

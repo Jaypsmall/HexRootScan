@@ -149,6 +149,19 @@ fun HexButton(text: String, icon: ImageVector, isError: Boolean = false, accent:
         }
     }
 }
+fun getLogColor(log: String, isDarkMode: Boolean, accent: Color, okColor: Color): Color {
+    val lower = log.lowercase()
+    return when {
+        log.startsWith("root@hex:#") || log.startsWith("termux@hex:~$") || log.startsWith("termux@hex:") -> accent
+        log.contains("![ERR]") || log.contains("![CRITICAL]") || lower.contains("error:") || lower.contains("permission denied") -> if (isDarkMode) Color(0xFFFF5252) else Color(0xFFD32F2F)
+        log.contains("![WARN]") || log.contains("![SETUP]") || lower.contains("warning:") -> if (isDarkMode) Color(0xFFFFD600) else Color(0xFFE65100)
+        log.contains(" open ") || log.contains("/tcp open") || log.contains("/udp open") || lower.contains("vulnerable") || log.contains("[+]") || log.contains("[✔]") || lower.contains("200 ok") || lower.contains("succeeded") -> okColor
+        log.startsWith("[TERMUX]") || log.startsWith("[ROOT]") || log.startsWith("[LOCAL]") || log.startsWith("Nmap scan report for") -> if (isDarkMode) Color(0xFF00E5FF) else Color(0xFF0077C2)
+        log.contains("Title[") || log.contains("IP[") || log.contains("Country[") || log.contains("HTTPS[") || log.contains("CMS[") || log.contains("Bootstrap[") || log.contains("JQuery[") -> if (isDarkMode) Color(0xFFE040FB) else Color(0xFF8E24AA)
+        else -> if (isDarkMode) Color(0xFFDCDCDC) else Color(0xFF222222)
+    }
+}
+
 @Composable
 fun rememberTermuxCommandRunner(viewModel: ScannerViewModel): (String) -> Unit {
     val context = LocalContext.current
@@ -156,7 +169,7 @@ fun rememberTermuxCommandRunner(viewModel: ScannerViewModel): (String) -> Unit {
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val command = pendingCommand
         pendingCommand = null
-        if (granted && command != null) viewModel.runTermuxCommand(command)
+        if (granted && command != null) viewModel.runCommandAuto(command)
         else if (!granted) viewModel.reportTermuxSetupRequired("Android denied Termux command permission.")
     }
     return { command ->
@@ -165,9 +178,10 @@ fun rememberTermuxCommandRunner(viewModel: ScannerViewModel): (String) -> Unit {
             true
         } catch (_: Exception) { false }
         when {
+            viewModel.useRootMode -> viewModel.runCommandAuto(command)
             !installed -> viewModel.reportTermuxSetupRequired("Termux is not installed. Install and open Termux before running tools.")
             ContextCompat.checkSelfPermission(context, TermuxRunCommandContract.PERMISSION) == PackageManager.PERMISSION_GRANTED ->
-                viewModel.runTermuxCommand(command)
+                viewModel.runCommandAuto(command)
             else -> {
                 pendingCommand = command
                 permissionLauncher.launch(TermuxRunCommandContract.PERMISSION)

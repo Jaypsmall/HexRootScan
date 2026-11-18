@@ -51,8 +51,8 @@ import com.example.hexrootscan.ui.theme.HexText
 @Composable
 fun ShodanScreen(viewModel: ScannerViewModel) {
     val isDarkMode = viewModel.isDarkMode
-    val currentAccent = HexAccent
-    val currentAccentLow = if (isDarkMode) HexAccentLow else Color(0xFFD0E0FF)
+    val currentAccent = viewModel.currentAccentColor
+    val currentAccentLow = if (isDarkMode) viewModel.currentAccentLowColor else Color(0xFFD0E0FF)
     val currentPanel = if (isDarkMode) HexPanel else Color.White
     val currentText = if (isDarkMode) HexText else Color(0xFF333333)
     val terminalBg = if (isDarkMode) Color.Black else Color(0xFFE9EDF0)

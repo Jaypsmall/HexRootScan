@@ -29,7 +29,7 @@ import java.util.*
 @Composable
 fun ExplorerScreen(viewModel: ScannerViewModel) {
     val isDarkMode = viewModel.isDarkMode
-    val currentAccent = HexAccent
+    val currentAccent = viewModel.currentAccentColor
     val currentPanel = if (isDarkMode) HexPanel else Color.White
     val currentText = if (isDarkMode) HexText else Color(0xFF333333)
 

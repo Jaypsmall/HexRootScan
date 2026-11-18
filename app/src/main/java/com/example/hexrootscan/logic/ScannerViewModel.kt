@@ -31,6 +31,10 @@ enum class Screen {
     SCANNER, TERMINAL, EXPLORER, SHODAN, DNSENUM, INSTALLER, SETTINGS
 }
 
+enum class ThemeAccent {
+    BLUE, RED
+}
+
 enum class ExecutionStatus {
     IDLE, WORKING, FINISHED
 }
@@ -49,8 +53,31 @@ class ScannerViewModel(application: Application) : AndroidViewModel(application)
     var terminalInput by mutableStateOf("")
 
     var isDarkMode by mutableStateOf(true)
+    @set:JvmName("setThemeAccentProperty")
+    var themeAccent by mutableStateOf(
+        try {
+            ThemeAccent.valueOf(prefs.getString("theme_accent", "BLUE") ?: "BLUE")
+        } catch (_: Exception) {
+            ThemeAccent.BLUE
+        }
+    )
+        private set
+    var useRootMode by mutableStateOf(prefs.getBoolean("use_root_mode", false))
+    var rootStatusMessage by mutableStateOf(if (prefs.getBoolean("use_root_mode", false)) "Root mode active (su)" else "User mode active")
     var shodanKey by mutableStateOf(prefs.getString("shodan_key", "") ?: "")
     var shodanResults by mutableStateOf(listOf("Shodan results will appear here."))
+
+    fun setThemeAccent(accent: ThemeAccent) {
+        themeAccent = accent
+        prefs.edit().putString("theme_accent", accent.name).apply()
+        updateLogs("[THEME] Accent theme changed to ${accent.name}")
+    }
+
+    val currentAccentColor: androidx.compose.ui.graphics.Color
+        get() = if (themeAccent == ThemeAccent.RED) androidx.compose.ui.graphics.Color(0xFFFF2A4B) else androidx.compose.ui.graphics.Color(0xFF3E6BDB)
+
+    val currentAccentLowColor: androidx.compose.ui.graphics.Color
+        get() = if (themeAccent == ThemeAccent.RED) androidx.compose.ui.graphics.Color(0xFF5A101C) else androidx.compose.ui.graphics.Color(0xFF3E69DB)
 
     var explorerFiles by mutableStateOf(listOf<File>())
     var selectedFileContent by mutableStateOf<String?>(null)
@@ -102,6 +129,105 @@ class ScannerViewModel(application: Application) : AndroidViewModel(application)
 
     fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
+    fun toggleRootMode(enabled: Boolean) {
+        useRootMode = enabled
+        prefs.edit().putBoolean("use_root_mode", enabled).apply()
+        rootStatusMessage = if (enabled) "Root mode active (su)" else "User mode active"
+        updateLogs(if (enabled) "[ROOT] Command mode set to ROOT (su)" else "[ROOT] Command mode set to USER")
+    }
+
+    fun requestRootPermission() {
+        viewModelScope.launch(Dispatchers.IO) {
+            withContext(Dispatchers.Main) {
+                rootStatusMessage = "Requesting Superuser permission..."
+                updateLogs("[ROOT] Requesting Superuser permission (su)...")
+            }
+            try {
+                val process = Runtime.getRuntime().exec(arrayOf("su", "-c", "id"))
+                val exitCode = process.waitFor()
+                val output = process.inputStream.bufferedReader().readText().trim()
+                withContext(Dispatchers.Main) {
+                    if (exitCode == 0) {
+                        rootStatusMessage = "Root granted: $output"
+                        updateLogs("[ROOT] Superuser access GRANTED ($output)")
+                        toggleRootMode(true)
+                    } else {
+                        val err = process.errorStream.bufferedReader().readText().trim()
+                        rootStatusMessage = "Root denied or failed"
+                        updateLogs("![ERR] Superuser request denied: $err")
+                    }
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    rootStatusMessage = "Root unavailable"
+                    updateLogs("![ERR] Root binary (su) unavailable: ${e.localizedMessage ?: e.javaClass.simpleName}")
+                }
+            }
+        }
+    }
+
+    fun runCommandAuto(command: String) {
+        val termuxBinDir = File("/data/data/com.termux/files/usr/bin")
+        if (useRootMode || (termuxBinDir.exists() && termuxBinDir.canRead())) {
+            runCommandDirect(command)
+        } else {
+            runTermuxCommand(command)
+        }
+    }
+
+    fun runCommandDirect(command: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            withContext(Dispatchers.Main) {
+                status = ExecutionStatus.WORKING
+                updateLogs("[LOCAL] ${if (useRootMode) "[ROOT] " else ""}$ $command")
+            }
+            try {
+                val termuxBin = "/data/data/com.termux/files/usr/bin"
+                val termuxHome = "/data/data/com.termux/files/home"
+                val envPath = "PATH=$termuxBin:\$PATH; export HOME=$termuxHome"
+                val shellCmd = if (useRootMode && !command.trim().startsWith("su") && !command.trim().startsWith("tsu")) {
+                    arrayOf("su", "-c", "export $envPath; $command")
+                } else {
+                    arrayOf("sh", "-c", "export $envPath; $command")
+                }
+
+                val workDir = File(termuxHome).let { if (it.exists()) it else getApplication<Application>().filesDir }
+                val process = ProcessBuilder(*shellCmd)
+                    .directory(workDir)
+                    .redirectErrorStream(true)
+                    .start()
+
+                val reader = process.inputStream.bufferedReader(Charsets.UTF_8)
+                var line: String?
+                while (reader.readLine().also { line = it } != null) {
+                    val l = line ?: break
+                    if (l.isNotBlank()) {
+                        withContext(Dispatchers.Main) {
+                            updateLogs(stripAnsi(l))
+                        }
+                    }
+                }
+                val exitCode = process.waitFor()
+                withContext(Dispatchers.Main) {
+                    if (exitCode != 0) {
+                        updateLogs("![WARN] Command finished with exit code $exitCode")
+                    }
+                    status = ExecutionStatus.FINISHED
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    updateLogs("![INFO] Shell fallback: ${e.message}. Executing via Termux service...")
+                    runTermuxCommand(command)
+                }
+            } finally {
+                delay(1200)
+                withContext(Dispatchers.Main) {
+                    if (pendingTermuxCommands.isEmpty()) status = ExecutionStatus.IDLE
+                }
+            }
+        }
+    }
+
     fun runTermuxCommand(command: String) {
         val app = getApplication<Application>()
         if (ContextCompat.checkSelfPermission(app, TermuxRunCommandContract.PERMISSION) != PackageManager.PERMISSION_GRANTED) {
@@ -117,6 +243,12 @@ class ScannerViewModel(application: Application) : AndroidViewModel(application)
             return
         }
 
+        val effectiveCmd = if (useRootMode && !command.trim().startsWith("su") && !command.trim().startsWith("tsu")) {
+            "su -c ${shellQuote(command)}"
+        } else {
+            command
+        }
+
         val id = nextTermuxCommandId++
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
@@ -126,7 +258,7 @@ class ScannerViewModel(application: Application) : AndroidViewModel(application)
         val termuxIntent = Intent(TermuxRunCommandContract.ACTION_RUN_COMMAND).apply {
             setClassName(TermuxRunCommandContract.PACKAGE, TermuxRunCommandContract.SERVICE)
             putExtra(TermuxRunCommandContract.EXTRA_COMMAND_PATH, TermuxRunCommandContract.BASH_PATH)
-            putExtra(TermuxRunCommandContract.EXTRA_ARGUMENTS, arrayOf("-lc", command))
+            putExtra(TermuxRunCommandContract.EXTRA_ARGUMENTS, arrayOf("-lc", effectiveCmd))
             putExtra(TermuxRunCommandContract.EXTRA_WORKDIR, TermuxRunCommandContract.HOME_PATH)
             putExtra(TermuxRunCommandContract.EXTRA_BACKGROUND, true)
             putExtra(TermuxRunCommandContract.EXTRA_COMMAND_LABEL, "HexRootScan")
@@ -136,7 +268,7 @@ class ScannerViewModel(application: Application) : AndroidViewModel(application)
 
         pendingTermuxCommands.add(id)
         status = ExecutionStatus.WORKING
-        updateLogs("[TERMUX] $ $command")
+        updateLogs("[TERMUX] ${if (useRootMode) "[ROOT] " else ""}$ $command")
         try {
             app.startService(termuxIntent)
             termuxTimeouts[id] = viewModelScope.launch {
@@ -265,6 +397,10 @@ class ScannerViewModel(application: Application) : AndroidViewModel(application)
     
     fun clearLogs() {
         logs = listOf("💀 TERMINAL RESET")
+    }
+
+    fun clearTerminalLogs() {
+        terminalLogs = listOf("HEX-ROOT-TERMINAL v1.2", "Terminal Reset", "")
     }
 
     fun runTerminalCommand(execute: (String) -> Unit) {

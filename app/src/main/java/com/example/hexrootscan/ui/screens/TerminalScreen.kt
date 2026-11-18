@@ -10,6 +10,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.hexrootscan.logic.ScannerViewModel
 import com.example.hexrootscan.ui.components.StatusLed
+import com.example.hexrootscan.ui.components.getLogColor
 import com.example.hexrootscan.ui.components.rememberTermuxCommandRunner
 import com.example.hexrootscan.ui.theme.*
 
@@ -30,8 +33,8 @@ import com.example.hexrootscan.ui.theme.*
 fun TerminalScreen(viewModel: ScannerViewModel) {
     val isDarkMode = viewModel.isDarkMode
     val runTermuxCommand = rememberTermuxCommandRunner(viewModel)
-    val currentAccent = HexAccent
-    val currentAccentLow = if (isDarkMode) HexAccentLow else Color(0xFFD0E0FF)
+    val currentAccent = viewModel.currentAccentColor
+    val currentAccentLow = if (isDarkMode) viewModel.currentAccentLowColor else Color(0xFFD0E0FF)
     val terminalBg = if (isDarkMode) Color.Black else Color(0xFFE9EDF0)
     val currentOk = if (isDarkMode) HexOk else Color(0xFF008800)
     
@@ -47,6 +50,18 @@ fun TerminalScreen(viewModel: ScannerViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
             Text("TERMUX COMMAND CONSOLE", color = currentAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
+            IconButton(
+                onClick = { viewModel.clearTerminalLogs() },
+                modifier = Modifier.size(24.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.DeleteSweep,
+                    contentDescription = "Clear Terminal",
+                    tint = currentAccent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(Modifier.width(8.dp))
             StatusLed(viewModel.status)
         }
         
@@ -54,13 +69,10 @@ fun TerminalScreen(viewModel: ScannerViewModel) {
             SelectionContainer {
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                     items(viewModel.terminalLogs) { log ->
+                        val color = getLogColor(log, isDarkMode, currentAccent, currentOk)
                         Text(
                             text = log,
-                            color = when {
-                                log.startsWith("root@hex:#") -> currentAccent
-                                log.contains("![ERR]") || log.contains("![CRITICAL]") -> Color.Red
-                                else -> currentOk
-                            },
+                            color = color,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 12.sp
                         )
