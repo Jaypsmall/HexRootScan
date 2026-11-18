@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.hexrootscan.logic.ScannerViewModel
 import com.example.hexrootscan.logic.Screen
+import com.example.hexrootscan.logic.ThemeAccent
 import com.example.hexrootscan.ui.components.DrawerItem
 import com.example.hexrootscan.ui.screens.DnsenumScreen
 import com.example.hexrootscan.ui.screens.ExplorerScreen
@@ -136,6 +137,7 @@ fun HexRootReconApp(viewModel: ScannerViewModel = viewModel()) {
     val currentAccentLow = if (isDarkMode) viewModel.currentAccentLowColor else Color(0xFFD0E0FF)
     val currentText = if (isDarkMode) HexText else Color(0xFF333333)
     val currentBg = if (isDarkMode) HexBg else GrisPlata
+    val logoRes = if (viewModel.themeAccent == ThemeAccent.RED) R.drawable.icono_scan_rojo else R.drawable.icono_scan
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -227,7 +229,7 @@ fun HexRootReconApp(viewModel: ScannerViewModel = viewModel()) {
                     ) {
                         Column {
                             Image(
-                                painter = painterResource(R.drawable.icono_scan),
+                                painter = painterResource(logoRes),
                                 contentDescription = "HexRootScan logo",
                                 modifier = Modifier.padding(bottom = 8.dp).width(44.dp).height(44.dp)
                             )
@@ -319,7 +321,7 @@ fun HexRootReconApp(viewModel: ScannerViewModel = viewModel()) {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Image(
-                                    painter = painterResource(R.drawable.icono_scan),
+                                    painter = painterResource(logoRes),
                                     contentDescription = "HexRootScan logo",
                                     modifier = Modifier.width(30.dp).height(30.dp)
                                 )

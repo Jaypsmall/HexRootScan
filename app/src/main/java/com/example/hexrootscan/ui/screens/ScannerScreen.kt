@@ -53,7 +53,7 @@ fun ScannerScreen(viewModel: ScannerViewModel) {
         Text("COMMAND CONFIGURATION", color = currentAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
         Card(colors = CardDefaults.cardColors(containerColor = currentPanel), border = BorderStroke(1.dp, currentAccentLow), shape = RoundedCornerShape(12.dp)) {
             Column(modifier = Modifier.padding(8.dp)) {
-                HexInput(viewModel.target, { viewModel.target = it }, "TARGET HOST / IP", Icons.Default.Language, currentAccent)
+                HexInput(viewModel.target, { viewModel.target = it }, "TARGET HOST / IP", Icons.Default.Language, currentAccent, isDarkMode = isDarkMode)
                 Spacer(modifier = Modifier.height(6.dp))
                 Box {
                     HexInput(
@@ -62,6 +62,7 @@ fun ScannerScreen(viewModel: ScannerViewModel) {
                         label = "SCAN OPTIONS",
                         icon = Icons.Default.Tune,
                         accent = currentAccent,
+                        isDarkMode = isDarkMode,
                         trailingIcon = {
                             Row {
                                 IconButton(onClick = { showHelpDialog = true }) {

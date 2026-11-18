@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.sp
 import com.example.hexrootscan.logic.ExecutionStatus
 import com.example.hexrootscan.logic.ScannerViewModel
 import com.example.hexrootscan.logic.TermuxRunCommandContract
-import com.example.hexrootscan.ui.theme.HexAccent
 import com.example.hexrootscan.ui.theme.HexPanel
 
 @Composable
@@ -96,6 +95,7 @@ fun HexInput(
     label: String,
     icon: ImageVector,
     accent: Color,
+    isDarkMode: Boolean = true,
     trailingIcon: @Composable (() -> Unit)? = null
 ) {
     OutlinedTextField(
@@ -104,7 +104,7 @@ fun HexInput(
         leadingIcon = { Icon(icon, contentDescription = null, tint = accent.copy(0.6f), modifier = Modifier.size(18.dp)) },
         trailingIcon = trailingIcon,
         modifier = Modifier.fillMaxWidth(),
-        textStyle = TextStyle(color = if (accent == HexAccent) Color.White else Color.Black, fontFamily = FontFamily.Monospace, fontSize = 14.sp),
+        textStyle = TextStyle(color = if (isDarkMode) Color.White else Color.Black, fontFamily = FontFamily.Monospace, fontSize = 14.sp),
         shape = RoundedCornerShape(8.dp),
         singleLine = true,
         colors = OutlinedTextFieldDefaults.colors(
@@ -112,26 +112,41 @@ fun HexInput(
             unfocusedBorderColor = Color.DarkGray,
             cursorColor = accent,
             focusedLabelColor = accent,
-            unfocusedLabelColor = Color.Gray
+            unfocusedLabelColor = Color.Gray,
+            focusedTextColor = if (isDarkMode) Color.White else Color.Black,
+            unfocusedTextColor = if (isDarkMode) Color.White else Color.Black
         )
     )
 }
 
 @Composable
-fun HexButton(text: String, icon: ImageVector, isError: Boolean = false, accent: Color, accentLow: Color, panel: Color, onClick: () -> Unit) {
+fun HexButton(
+    text: String,
+    icon: ImageVector,
+    accent: Color,
+    accentLow: Color,
+    panel: Color,
+    modifier: Modifier = Modifier,
+    isError: Boolean = false,
+    onClick: () -> Unit
+) {
     val isDark = panel != Color.White
     val errorColor = if (isDark) Color.Red else Color(0xFFD32F2F)
     val errorBg = if (isDark) Color(0xFF330000) else Color(0xFFFFEBEE)
 
     Button(
         onClick = onClick,
-        modifier = Modifier.height(42.dp),
+        modifier = modifier.height(42.dp),
         colors = ButtonDefaults.buttonColors(containerColor = if (isError) errorBg else panel),
         shape = RoundedCornerShape(8.dp),
         border = BorderStroke(1.dp, if (isError) errorColor else accentLow),
-        contentPadding = PaddingValues(horizontal = 12.dp)
+        contentPadding = PaddingValues(horizontal = 8.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Icon(
                 icon,
                 contentDescription = null,
@@ -142,9 +157,10 @@ fun HexButton(text: String, icon: ImageVector, isError: Boolean = false, accent:
             Text(
                 text,
                 color = if (isError) errorColor else if (isDark) Color.White else Color.Black,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1
             )
         }
     }

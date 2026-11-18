@@ -129,7 +129,7 @@ fun SettingsScreen(viewModel: ScannerViewModel) {
                 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = currentAccent.copy(0.1f))
                 
-                HexButton("REQUEST ROOT ACCESS (su)", Icons.Default.AdminPanelSettings, accent = currentAccent, accentLow = currentAccent.copy(0.1f), panel = currentPanel) {
+                HexButton("REQUEST ROOT ACCESS (su)", Icons.Default.AdminPanelSettings, accent = currentAccent, accentLow = currentAccent.copy(0.1f), panel = currentPanel, modifier = Modifier.fillMaxWidth()) {
                     viewModel.requestRootPermission()
                 }
             }
@@ -145,15 +145,15 @@ fun SettingsScreen(viewModel: ScannerViewModel) {
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                HexButton("CLEAR ALL LOGS", Icons.Default.DeleteSweep, accent = currentAccent, accentLow = currentAccent.copy(0.1f), panel = currentPanel) {
+                HexButton("CLEAR ALL LOGS", Icons.Default.DeleteSweep, accent = currentAccent, accentLow = currentAccent.copy(0.1f), panel = currentPanel, modifier = Modifier.fillMaxWidth()) {
                     viewModel.clearLogs()
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                HexButton("RESET TERMINAL", Icons.Default.Terminal, accent = currentAccent, accentLow = currentAccent.copy(0.1f), panel = currentPanel) {
+                HexButton("RESET TERMINAL", Icons.Default.Terminal, accent = currentAccent, accentLow = currentAccent.copy(0.1f), panel = currentPanel, modifier = Modifier.fillMaxWidth()) {
                     viewModel.clearTerminalLogs()
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                HexButton("OPEN EXPORTS", Icons.Default.FolderZip, accent = currentAccent, accentLow = currentAccent.copy(0.1f), panel = currentPanel) {
+                HexButton("OPEN EXPORTS", Icons.Default.FolderZip, accent = currentAccent, accentLow = currentAccent.copy(0.1f), panel = currentPanel, modifier = Modifier.fillMaxWidth()) {
                     viewModel.currentScreen = Screen.EXPLORER
                 }
             }

@@ -95,7 +95,8 @@ fun TerminalScreen(viewModel: ScannerViewModel) {
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                     cursorColor = currentAccent,
-                    focusedTextColor = if (isDarkMode) Color.White else Color.Black
+                    focusedTextColor = if (isDarkMode) Color.White else Color.Black,
+                    unfocusedTextColor = if (isDarkMode) Color.White else Color.Black
                 ),
                 textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp),
                 placeholder = { Text("Enter Termux command...", color = Color.Gray, fontSize = 12.sp) },

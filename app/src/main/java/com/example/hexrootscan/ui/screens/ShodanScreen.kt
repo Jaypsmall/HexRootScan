@@ -72,9 +72,9 @@ fun ShodanScreen(viewModel: ScannerViewModel) {
             shape = RoundedCornerShape(12.dp)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
-                HexInput(viewModel.target, { viewModel.target = it }, "TARGET IP / HOST", Icons.Default.Language, currentAccent)
+                HexInput(viewModel.target, { viewModel.target = it }, "TARGET IP / HOST", Icons.Default.Language, currentAccent, isDarkMode = isDarkMode)
                 Spacer(modifier = Modifier.height(8.dp))
-                HexInput(viewModel.shodanKey, { viewModel.shodanKey = it }, "SHODAN API KEY", Icons.Default.Key, currentAccent)
+                HexInput(viewModel.shodanKey, { viewModel.shodanKey = it }, "SHODAN API KEY", Icons.Default.Key, currentAccent, isDarkMode = isDarkMode)
             }
         }
 

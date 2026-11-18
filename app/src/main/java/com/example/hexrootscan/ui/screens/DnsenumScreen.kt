@@ -60,7 +60,7 @@ fun DnsenumScreen(viewModel: ScannerViewModel) {
             StatusLed(viewModel.status)
         }
         Spacer(Modifier.height(8.dp))
-        HexInput(viewModel.target, { viewModel.target = it }, "DOMAIN TARGET", Icons.Default.Language, currentAccent)
+        HexInput(viewModel.target, { viewModel.target = it }, "DOMAIN TARGET", Icons.Default.Language, currentAccent, isDarkMode = isDarkMode)
         Spacer(Modifier.height(12.dp))
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(options) { (label, command) ->
