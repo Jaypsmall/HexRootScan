@@ -4,7 +4,7 @@
     "type": "APK",
     "kind": "Directory"
   },
-  "applicationId": "com.example.hexrootscan",
+  "applicationId": "com.jaylizapp.hexrootscan",
   "variantName": "release",
   "elements": [
     {
