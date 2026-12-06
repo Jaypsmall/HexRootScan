@@ -80,7 +80,7 @@ Esta herramienta está diseñada EXCLUSIVAMENTE para:
 * Auditoría de sus propias redes 
 * Investigación educativa
 
-El uso no autorizado en sistemas sin consentimiento es ILEGAL. El autor no asume ninguna responsabilidad por el mal uso.
+*El uso no autorizado en sistemas sin consentimiento es ILEGAL. El autor no asume ninguna responsabilidad por el mal uso.*
 
 ## 📄 License & Copyright
 
