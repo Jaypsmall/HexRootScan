@@ -1,26 +1,26 @@
-# 😈 HEXROOT SCAN (v1.0.4) ![Android](https://img.shields.io/badge/Android-181717?style=flat&logo=android&logoColor=green) ![Kotlin](https://img.shields.io/badge/kotlin-181717?style=flat&logo=kotlin&logoColor=C81AEE) <a href="https://kotlinlang.org" target="_blank"><img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/kotlin/kotlin-original.svg" height="30" alt="Kotlin" /></a><img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/android/android-original.svg" height="30" alt="Android" />
+# 😈 HEXROOT SCAN (v2.0.1) ![Android](https://img.shields.io/badge/Android-181717?style=flat&logo=android&logoColor=green) ![Kotlin](https://img.shields.io/badge/kotlin-181717?style=flat&logo=kotlin&logoColor=C81AEE) <a href="https://kotlinlang.org" target="_blank"><img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/kotlin/kotlin-original.svg" height="30" alt="Kotlin" /></a><img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/android/android-original.svg" height="30" alt="Android" />
 
 **😈 HEX ROOT SCAN** APK es una potente herramienta de auditoría de redes y pruebas de penetración diseñada exclusivamente para dispositivos Android. Con una interfaz limpia, oscura y optimizada, permite a desarrolladores y entusiastas de la ciberseguridad realizar análisis avanzados directamente desde la palma de su mano.
 
 <p>
-  <a href="https://github.com/Jaypsmall/HexRootScan/releases/download/v1.0.1/HexRootScan_v2.0.0.apk">
-    <img src="https://img.shields.io/badge/📥_DESCARGAR_HEXROOTSCAN_v1.0.4_APK-181717?style=for-the-badge&logo=android&logoColor=00FF66" alt="Descargar APK">
+  <a href="https://github.com/Jaypsmall/HexRootScan/releases/download/v1.0.1/HexRootScan_v2.0.1.apk">
+    <img src="https://img.shields.io/badge/📥_DESCARGAR_HEXROOTSCAN_v2.0.1_APK-181717?style=flay&logo=android&logoColor=00FF66" alt="Descargar APK">
   </a>
 </p>
 
 <p>
   <a href="https://github.com/Jaypsmall/HexRootScan/issues/new">
-    <img src="https://img.shields.io/badge/🐛_Issues-Reportar_o_sugerir-1F2937?style=for-the-badge&logo=github&logoColor=yellow" alt="Issues">
+    <img src="https://img.shields.io/badge/🐛_Issues-Reportar_o_sugerir-1F2937?style=flat&logo=github&logoColor=yellow" alt="Issues">
   </a>
   <a href="https://github.com/Jaypsmall/HexRootScan/discussions">
-    <img src="https://img.shields.io/badge/💬_Discussions-Feedback_y_PRs-111827?style=for-the-badge&logo=githubdiscussions&logoColor=yellow" alt="Discussions">
+    <img src="https://img.shields.io/badge/💬_Discussions-Feedback_y_PRs-111827?style=flat&logo=githubdiscussions&logoColor=yellow" alt="Discussions">
   </a>
 </p>
 
 > **💬 Feedback y aportes:** 100% gratis y sin anuncios. Si la pruebas en tu laboratorio o revisas el código, deja un reporte en **Issues**, abre un hilo en **Discussions** o envía un **Pull Request** indicando dispositivo, versión de Android y herramienta probada.
 
 <p align="center">
-  <a href="https://github.com/Jaypsmall/HexRootScan/releases/download/v1.0.1/HexRootScan_v2.0.0.apk">
+  <a href="https://github.com/Jaypsmall/HexRootScan/releases/download/v1.0.1/HexRootScan_v2.0.1.apk">
     <img src="https://github.com/Jaypsmall/HexRootScan/blob/6091ffd09c98c6d78ade4514a87a4e7a07f42717/docs/asset/HexRootScanLogo.jpg" width="40%" alt="HexRootScan Logo" />
   </a>
 </p>
