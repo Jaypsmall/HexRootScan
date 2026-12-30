@@ -21,7 +21,7 @@
 
 <p align="center">
   <a href="https://github.com/Jaypsmall/HexRootScan/releases/download/v1.0.1/HexRootScan_v2.0.1.apk">
-    <img src="https://github.com/Jaypsmall/HexRootScan/blob/6091ffd09c98c6d78ade4514a87a4e7a07f42717/docs/asset/HexRootScanLogo.jpg" width="40%" alt="HexRootScan Logo" />
+    <img src="https://github.com/Jaypsmall/HexRootScan/blob/3de039d61b695822b6f55370f9109fdb76194b46/docs/asset/HexRootScan1.png" width="40%" alt="HexRootScan Logo" />
   </a>
 </p>
 
