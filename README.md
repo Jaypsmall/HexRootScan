@@ -10,7 +10,7 @@
 
 <p>
   <a href="https://github.com/Jaypsmall/HexRootScan/issues/new">
-    <img src="https://img.shields.io/badge/🐛_Issues-Reportar_o_sugerir-1F2937?style=flat&logo=github&logoColor=yellow" alt="Issues">
+    <img src="https://img.shields.io/badge/🐛_Issues-Reportar_o_sugerir-1F2937?style=flat&logo=github&logoColor=FFD600" alt="Issues">
   </a>
   <a href="https://github.com/Jaypsmall/HexRootScan/discussions">
     <img src="https://img.shields.io/badge/💬_Discussions-Feedback_y_PRs-111827?style=flat&logo=githubdiscussions&logoColor=yellow" alt="Discussions">
